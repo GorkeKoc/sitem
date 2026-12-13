@@ -262,3 +262,150 @@ html.a11y-reduce-motion .bg-fx, html.a11y-reduce-motion .cursor-glow, html.a11y-
 .footer-info a { color: var(--text-secondary); }
 .footer-info a:hover { color: var(--accent-blue); }
 .footer-info small { opacity: 0.7; margin-top: 0.25rem; }
+
+
+/* ---------- Menu & Card Thumbnails + New Games ---------- */
+.nav-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+.nav-link-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.card-thumb {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border-color);
+  background: rgba(11, 15, 25, 0.7);
+}
+.game-card .card-thumb {
+  height: 96px;
+}
+
+.xox-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.xox-status {
+  text-align: center;
+  font-weight: 600;
+  color: var(--accent-blue);
+  margin-bottom: 1rem;
+}
+.xox-board {
+  display: grid;
+  grid-template-columns: repeat(3, 86px);
+  gap: 0.6rem;
+  justify-content: center;
+  margin: 0 auto 1rem;
+}
+.xox-cell {
+  width: 86px;
+  height: 86px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  display: grid;
+  place-items: center;
+  transition: var(--transition);
+}
+.xox-cell:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: var(--accent-blue);
+}
+.xox-cell.x { color: var(--accent-blue); }
+.xox-cell.o { color: var(--accent-purple); }
+.xox-cell.win {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: var(--accent-green);
+}
+
+.ms-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 38px);
+  gap: 4px;
+  justify-content: center;
+  margin: 0 auto 1rem;
+}
+.ms-cell {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s ease;
+}
+.ms-cell:hover:not(.open) {
+  background: rgba(56, 189, 248, 0.18);
+}
+.ms-cell.open {
+  background: rgba(11, 15, 25, 0.75);
+  border-color: rgba(255, 255, 255, 0.04);
+}
+.ms-cell.mine {
+  background: rgba(248, 113, 113, 0.25);
+}
+.ms-cell[data-n="1"] { color: #38BDF8; }
+.ms-cell[data-n="2"] { color: #34D399; }
+.ms-cell[data-n="3"] { color: #F87171; }
+.ms-cell[data-n="4"] { color: #818CF8; }
+.ms-cell[data-n="5"] { color: #FBBF24; }
+
+.aim-arena {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  height: 320px;
+  margin: 0 auto 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.08), rgba(11, 15, 25, 0.9));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+.aim-target {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid #F0F4FF;
+  background: radial-gradient(circle, #F87171 0%, #EF4444 55%, #38BDF8 100%);
+  box-shadow: 0 0 18px rgba(248, 113, 113, 0.65);
+  cursor: crosshair;
+  transition: transform 0.08s ease;
+}
+.aim-target:active {
+  transform: scale(0.9);
+}
+.aim-summary {
+  text-align: center;
+  padding: 1rem;
+}
+.aim-summary h3 {
+  margin-bottom: 0.4rem;
+}
+.aim-summary p {
+  margin-bottom: 1rem;
+  color: var(--text-secondary);
+}

@@ -139,7 +139,7 @@
   const responses = {
     'kimdir|görkem|hakkında|kim': { text: 'Görkem Koçer, Zonguldak Devrek Uygulamalı Bilimler Yüksekokulu\'nda Bilişim Sistemleri ve Teknolojileri 1. sınıf öğrencisi. Web teknolojileri ve yazılım geliştirme alanında kendini geliştiriyor.', link: null },
     'iletişim|telefon|mail|eposta': { text: 'İletişim bilgileri: 📞 05074251016 | ✉️ gorkemkocer07@gmail.com', link: 'iletisim.html' },
-    'oyun|oyna|game|eğlence': { text: 'Oyunlar sayfasında 5 farklı mini oyun sizi bekliyor: Refleks Testi, Hafıza Matrisi, 2048, WPM Testi ve Yılan Oyunu!', link: 'oyunlar.html' },
+    'oyun|oyna|game|eğlence': { text: 'Oyunlar sayfasında 8 farklı mini oyun sizi bekliyor: Refleks, Hafıza, 2048, WPM, Yılan, XOX, Mayın Tarlası ve Hedef Vurma!', link: 'oyunlar.html' },
     'proje|yetenek|beceri|skill': { text: 'Projeler & Yetenekler sayfasında teknik yetkinlikleri ve çalışmaları inceleyebilirsiniz.', link: 'projeler.html' },
     'ana|başlangıç|anasayfa': { text: 'Ana sayfaya yönlendiriliyorsunuz.', link: 'index.html' },
     'hakkımda|eğitim|okul|üniversite': { text: 'Hakkımda sayfasında Görkem\'in eğitim geçmişi, vizyonu ve ilgi alanlarını bulabilirsiniz.', link: 'hakkimda.html' }
@@ -198,7 +198,20 @@
   function initNavbar() {
     const header = $('.site-header'), links = $('.nav-links'), burger = $('.hamburger');
     const page = location.pathname.split('/').pop() || 'index.html';
-    $$('.nav-links a').forEach(a => { if (a.getAttribute('href') === page) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); } });
+    const navIcons = {
+      'index.html': '<svg class="nav-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
+      'hakkimda.html': '<svg class="nav-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+      'projeler.html': '<svg class="nav-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+      'oyunlar.html': '<svg class="nav-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4"/><circle cx="15" cy="11" r="1"/><circle cx="18" cy="13" r="1"/></svg>',
+      'iletisim.html': '<svg class="nav-link-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>'
+    };
+    $$('.nav-links a').forEach(a => {
+      const href = a.getAttribute('href');
+      if (navIcons[href] && !a.querySelector('.nav-link-ico')) {
+        a.insertAdjacentHTML('afterbegin', navIcons[href]);
+      }
+      if (href === page) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); }
+    });
     if (burger && links) {
       links.id = links.id || 'nav-menu';
       burger.setAttribute('aria-controls', links.id); burger.setAttribute('aria-expanded', 'false');

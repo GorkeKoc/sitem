@@ -75,6 +75,24 @@
             <p class="best-line">En iyi skor: <strong data-best="gk-best-snake" data-fmt="{v} puan">—</strong></p>
             <button class="btn-primary" data-play="snake">Oyna <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
           </article>
+          <article class="card game-card reveal reveal-delay-3" data-game="tictactoe">
+            <img class="card-thumb" src="img/game-xox.svg" alt="XOX oyunu" loading="lazy">
+            <h3>XOX (Tic-Tac-Toe)</h3><p>Akıllı yapay zekaya karşı veya arkadaşınızla 2 kişilik oynayın.</p>
+            <p class="best-line">Toplam galibiyet: <strong data-best="gk-best-tictactoe" data-fmt="{v} galibiyet">—</strong></p>
+            <button class="btn-primary" data-play="tictactoe">Oyna <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+          </article>
+          <article class="card game-card reveal reveal-delay-1" data-game="minesweeper">
+            <img class="card-thumb" src="img/game-mines.svg" alt="Mayın Tarlası" loading="lazy">
+            <h3>Mayın Tarlası</h3><p>8×8 alanda 10 mayına basmadan tüm güvenli kareleri en hızlı şekilde açın.</p>
+            <p class="best-line">En hızlı süre: <strong data-best="gk-best-minesweeper" data-fmt="{v} sn">—</strong></p>
+            <button class="btn-primary" data-play="minesweeper">Oyna <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+          </article>
+          <article class="card game-card reveal reveal-delay-2" data-game="aim">
+            <img class="card-thumb" src="img/game-aim.svg" alt="Hedef Vurma" loading="lazy">
+            <h3>Hedef Vurma (Aim)</h3><p>30 saniye içinde çıkan hedefleri olabildiğince hızlı ve isabetli vurun.</p>
+            <p class="best-line">En iyi skor: <strong data-best="gk-best-aim" data-fmt="{v} puan">—</strong></p>
+            <button class="btn-primary" data-play="aim">Oyna <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+          </article>
         </div>
         <div class="game-container" id="game-container" aria-live="polite"></div>
       </div>
@@ -89,6 +107,9 @@
           <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">🔢</span><span class="acc-title">2048</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Yön tuşları / WASD veya kaydırma ile blokları hareket ettirin. Aynı sayılar birleşir.</p><ul><li>İpucu: En büyük sayıyı hep bir köşede tutun.</li></ul></div></div></div></div>
           <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">⌨️</span><span class="acc-title">WPM Testi</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Kelimeleri yazıp her birinden sonra Boşluk'a basın. Dakikadaki doğru kelime sayınız ölçülür.</p><ul><li>İpucu: Hız değil doğruluk önce gelir; hatalar puanı düşürür.</li></ul></div></div></div></div>
           <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">🐍</span><span class="acc-title">Yılan Oyunu</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>WASD veya yön tuşlarıyla yılanı yönlendirin, yemleri toplayın. Boşluk ile duraklatın.</p><ul><li>İpucu: Kenarlar boyunca dolaşmak çarpma riskini azaltır.</li></ul></div></div></div></div>
+          <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">❌</span><span class="acc-title">XOX (Tic-Tac-Toe)</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Yapay Zeka veya 2 Kişilik mod seçip 3 sembolü yatay, dikey veya çapraz olarak yan yana getirin.</p></div></div></div></div>
+          <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">💣</span><span class="acc-title">Mayın Tarlası</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Sayılar, etrafındaki 8 karede kaç mayın olduğunu gösterir. Sağ tık veya Bayrak Modu ile mayınları işaretleyin.</p></div></div></div></div>
+          <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">🎯</span><span class="acc-title">Hedef Vurma (Aim)</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>30 saniye içinde çıkan hedeflere tıklayın. Her vuruş +10 puan verir, hedefler giderek küçülür.</p></div></div></div></div>
         </div>
       </div>
     </section>
@@ -121,5 +142,8 @@
   <script src="js/games/game2048.js"></script>
   <script src="js/games/typing.js"></script>
   <script src="js/games/snake.js"></script>
+  <script src="js/games/tictactoe.js"></script>
+  <script src="js/games/minesweeper.js"></script>
+  <script src="js/games/aim.js"></script>
 </body>
 </html>
