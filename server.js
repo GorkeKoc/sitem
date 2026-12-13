@@ -9,6 +9,7 @@ const DATA_DIR = path.join(ROOT_DIR, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const ONLINE_TIMEOUT_MS = 25 * 1000;
+const HAS_DB = Boolean(process.env.DATABASE_URL);
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,36 +24,6 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.webp': 'image/webp'
 };
-
-function ensureDataFiles() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(USERS_FILE)) {
-    const adminUser = {
-      id: crypto.randomUUID(),
-      username: 'admin',
-      fullName: 'Site Yöneticisi',
-      email: 'admin@gorkemkocer.local',
-      passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'admin123'),
-      role: 'admin',
-      status: 'approved',
-      createdAt: Date.now(),
-      approvedAt: Date.now(),
-      lastLoginAt: null,
-      lastSeen: null,
-      lastPage: null,
-      loginCount: 0,
-      lastIp: null,
-      userAgent: null,
-      isOnline: false
-    };
-    fs.writeFileSync(USERS_FILE, JSON.stringify([adminUser], null, 2), 'utf8');
-  }
-  if (!fs.existsSync(SESSIONS_FILE)) {
-    fs.writeFileSync(SESSIONS_FILE, JSON.stringify({}, null, 2), 'utf8');
-  }
-}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -69,41 +40,271 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-function readUsers() {
-  ensureDataFiles();
-  try {
-    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-  } catch {
-    return [];
+function defaultAdminUser() {
+  const now = Date.now();
+  return {
+    id: crypto.randomUUID(),
+    username: 'admin',
+    fullName: 'Site Yöneticisi',
+    email: 'admin@gorkemkocer.local',
+    passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'admin123'),
+    role: 'admin',
+    status: 'approved',
+    createdAt: now,
+    approvedAt: now,
+    lastLoginAt: null,
+    lastSeen: null,
+    lastPage: null,
+    loginCount: 0,
+    lastIp: null,
+    userAgent: null,
+    isOnline: false
+  };
+}
+
+/* ---------- Storage Layer (PostgreSQL if DATABASE_URL, else local JSON) ---------- */
+let pool = null;
+
+function mapRowToUser(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    username: r.username,
+    fullName: r.full_name,
+    email: r.email,
+    passwordHash: r.password_hash,
+    role: r.role,
+    status: r.status,
+    createdAt: r.created_at ? Number(r.created_at) : null,
+    approvedAt: r.approved_at ? Number(r.approved_at) : null,
+    lastLoginAt: r.last_login_at ? Number(r.last_login_at) : null,
+    lastSeen: r.last_seen ? Number(r.last_seen) : null,
+    lastPage: r.last_page,
+    loginCount: Number(r.login_count || 0),
+    lastIp: r.last_ip,
+    userAgent: r.user_agent,
+    isOnline: Boolean(r.is_online)
+  };
+}
+
+function ensureLocalFiles() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(USERS_FILE)) {
+    fs.writeFileSync(USERS_FILE, JSON.stringify([defaultAdminUser()], null, 2), 'utf8');
+  }
+  if (!fs.existsSync(SESSIONS_FILE)) {
+    fs.writeFileSync(SESSIONS_FILE, JSON.stringify({}, null, 2), 'utf8');
   }
 }
 
-function writeUsers(users) {
-  ensureDataFiles();
+function readLocalUsers() {
+  ensureLocalFiles();
+  try { return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8')); } catch { return []; }
+}
+
+function writeLocalUsers(users) {
+  ensureLocalFiles();
   fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
 }
 
-function readSessions() {
-  ensureDataFiles();
-  try {
-    return JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-  } catch {
-    return {};
-  }
+function readLocalSessions() {
+  ensureLocalFiles();
+  try { return JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8')); } catch { return {}; }
 }
 
-function writeSessions(sessions) {
-  ensureDataFiles();
+function writeLocalSessions(sessions) {
+  ensureLocalFiles();
   fs.writeFileSync(SESSIONS_FILE, JSON.stringify(sessions, null, 2), 'utf8');
 }
 
+const db = {
+  async init() {
+    if (!HAS_DB) {
+      ensureLocalFiles();
+      return;
+    }
+    const { Pool } = require('pg');
+    pool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false }
+    });
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS gk_users (
+        id TEXT PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        full_name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'user',
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at BIGINT,
+        approved_at BIGINT,
+        last_login_at BIGINT,
+        last_seen BIGINT,
+        last_page TEXT,
+        login_count INTEGER NOT NULL DEFAULT 0,
+        last_ip TEXT,
+        user_agent TEXT,
+        is_online BOOLEAN NOT NULL DEFAULT FALSE
+      );
+      CREATE TABLE IF NOT EXISTS gk_sessions (
+        token TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        created_at BIGINT NOT NULL
+      );
+    `);
+
+    const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM gk_users');
+    if (countRes.rows[0].cnt === 0) {
+      await this.createUser(defaultAdminUser());
+    }
+  },
+
+  async listUsers() {
+    if (!HAS_DB) return readLocalUsers();
+    const res = await pool.query('SELECT * FROM gk_users');
+    return res.rows.map(mapRowToUser);
+  },
+
+  async findUserById(id) {
+    if (!HAS_DB) return readLocalUsers().find(u => u.id === id) || null;
+    const res = await pool.query('SELECT * FROM gk_users WHERE id = $1', [id]);
+    return mapRowToUser(res.rows[0]);
+  },
+
+  async findUserByLogin(identifier) {
+    if (!HAS_DB) {
+      return readLocalUsers().find(u => u.username === identifier || u.email === identifier) || null;
+    }
+    const res = await pool.query('SELECT * FROM gk_users WHERE username = $1 OR email = $1', [identifier]);
+    return mapRowToUser(res.rows[0]);
+  },
+
+  async createUser(u) {
+    if (!HAS_DB) {
+      const users = readLocalUsers();
+      users.push(u);
+      writeLocalUsers(users);
+      return u;
+    }
+    await pool.query(
+      `INSERT INTO gk_users (
+        id, username, full_name, email, password_hash, role, status,
+        created_at, approved_at, last_login_at, last_seen, last_page,
+        login_count, last_ip, user_agent, is_online
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      [
+        u.id, u.username, u.fullName, u.email, u.passwordHash, u.role, u.status,
+        u.createdAt, u.approvedAt, u.lastLoginAt, u.lastSeen, u.lastPage,
+        u.loginCount || 0, u.lastIp, u.userAgent, Boolean(u.isOnline)
+      ]
+    );
+    return u;
+  },
+
+  async updateUser(u) {
+    if (!HAS_DB) {
+      const users = readLocalUsers();
+      const idx = users.findIndex(x => x.id === u.id);
+      if (idx !== -1) {
+        users[idx] = u;
+        writeLocalUsers(users);
+      }
+      return u;
+    }
+    await pool.query(
+      `UPDATE gk_users SET
+        status = $2,
+        approved_at = $3,
+        last_login_at = $4,
+        last_seen = $5,
+        last_page = $6,
+        login_count = $7,
+        last_ip = $8,
+        user_agent = $9,
+        is_online = $10
+      WHERE id = $1`,
+      [
+        u.id, u.status, u.approvedAt, u.lastLoginAt, u.lastSeen, u.lastPage,
+        u.loginCount || 0, u.lastIp, u.userAgent, Boolean(u.isOnline)
+      ]
+    );
+    return u;
+  },
+
+  async deleteUser(id) {
+    if (!HAS_DB) {
+      const users = readLocalUsers().filter(u => u.id !== id);
+      writeLocalUsers(users);
+      const sessions = readLocalSessions();
+      for (const [tok, sess] of Object.entries(sessions)) {
+        if (sess.userId === id) delete sessions[tok];
+      }
+      writeLocalSessions(sessions);
+      return;
+    }
+    await pool.query('DELETE FROM gk_sessions WHERE user_id = $1', [id]);
+    await pool.query('DELETE FROM gk_users WHERE id = $1', [id]);
+  },
+
+  async createSession(token, userId, createdAt) {
+    if (!HAS_DB) {
+      const sessions = readLocalSessions();
+      sessions[token] = { userId, createdAt };
+      writeLocalSessions(sessions);
+      return;
+    }
+    await pool.query('INSERT INTO gk_sessions (token, user_id, created_at) VALUES ($1,$2,$3)', [token, userId, createdAt]);
+  },
+
+  async getSession(token) {
+    if (!HAS_DB) {
+      const sessions = readLocalSessions();
+      return sessions[token] || null;
+    }
+    const res = await pool.query('SELECT user_id, created_at FROM gk_sessions WHERE token = $1', [token]);
+    if (!res.rows[0]) return null;
+    return { userId: res.rows[0].user_id, createdAt: Number(res.rows[0].created_at) };
+  },
+
+  async deleteSession(token) {
+    if (!HAS_DB) {
+      const sessions = readLocalSessions();
+      delete sessions[token];
+      writeLocalSessions(sessions);
+      return;
+    }
+    await pool.query('DELETE FROM gk_sessions WHERE token = $1', [token]);
+  },
+
+  async deleteSessionsByUser(userId) {
+    if (!HAS_DB) {
+      const sessions = readLocalSessions();
+      for (const [tok, sess] of Object.entries(sessions)) {
+        if (sess.userId === userId) delete sessions[tok];
+      }
+      writeLocalSessions(sessions);
+      return;
+    }
+    await pool.query('DELETE FROM gk_sessions WHERE user_id = $1', [userId]);
+  },
+
+  async countPending() {
+    if (!HAS_DB) {
+      return readLocalUsers().filter(u => u.status === 'pending').length;
+    }
+    const res = await pool.query("SELECT COUNT(*)::int AS cnt FROM gk_users WHERE status = 'pending'");
+    return res.rows[0].cnt;
+  }
+};
+
+/* ---------- HTTP Helpers ---------- */
 function sendJson(res, statusCode, payload) {
-  const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store'
   });
-  res.end(body);
+  res.end(JSON.stringify(payload));
 }
 
 function parseBody(req) {
@@ -118,11 +319,7 @@ function parseBody(req) {
     });
     req.on('end', () => {
       if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new Error('Invalid JSON'));
-      }
+      try { resolve(JSON.parse(raw)); } catch { reject(new Error('Invalid JSON')); }
     });
     req.on('error', reject);
   });
@@ -153,17 +350,15 @@ function summarizeUserAgent(ua) {
   return `${browser} / ${os}`;
 }
 
-function getAuthSession(req) {
+async function getAuthSession(req) {
   const authHeader = req.headers['authorization'] || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) return null;
-  const sessions = readSessions();
-  const session = sessions[token];
+  const session = await db.getSession(token);
   if (!session) return null;
-  const users = readUsers();
-  const user = users.find(u => u.id === session.userId);
+  const user = await db.findUserById(session.userId);
   if (!user || user.status !== 'approved') return null;
-  return { token, user, users, sessions };
+  return { token, user };
 }
 
 function sanitizeUserForAdmin(u, now = Date.now()) {
@@ -203,11 +398,7 @@ async function handleApi(req, res, pathname) {
 
   if (method === 'POST' && pathname === '/api/register') {
     let body;
-    try {
-      body = await parseBody(req);
-    } catch {
-      return sendJson(res, 400, { error: 'Geçersiz istek verisi.' });
-    }
+    try { body = await parseBody(req); } catch { return sendJson(res, 400, { error: 'Geçersiz istek verisi.' }); }
 
     const username = String(body.username || '').trim().toLowerCase();
     const fullName = String(body.fullName || '').trim();
@@ -227,11 +418,10 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 400, { error: 'Şifre en az 6 karakter olmalıdır.' });
     }
 
-    const users = readUsers();
-    if (users.some(u => u.username === username)) {
+    if (await db.findUserByLogin(username)) {
       return sendJson(res, 409, { error: 'Bu kullanıcı adı zaten alınmış.' });
     }
-    if (users.some(u => u.email === email)) {
+    if (await db.findUserByLogin(email)) {
       return sendJson(res, 409, { error: 'Bu e-posta adresi ile zaten kayıt olunmuş.' });
     }
 
@@ -254,8 +444,7 @@ async function handleApi(req, res, pathname) {
       isOnline: false
     };
 
-    users.push(newUser);
-    writeUsers(users);
+    await db.createUser(newUser);
     return sendJson(res, 201, {
       ok: true,
       message: 'Kayıt talebiniz alındı! Admin onayladıktan sonra giriş yapabilirsiniz.'
@@ -264,21 +453,15 @@ async function handleApi(req, res, pathname) {
 
   if (method === 'POST' && pathname === '/api/login') {
     let body;
-    try {
-      body = await parseBody(req);
-    } catch {
-      return sendJson(res, 400, { error: 'Geçersiz istek verisi.' });
-    }
+    try { body = await parseBody(req); } catch { return sendJson(res, 400, { error: 'Geçersiz istek verisi.' }); }
 
     const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
-    const users = readUsers();
-    const user = users.find(u => u.username === username || u.email === username);
+    const user = await db.findUserByLogin(username);
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
       return sendJson(res, 401, { error: 'Kullanıcı adı veya şifre hatalı.' });
     }
-
     if (user.status === 'pending') {
       return sendJson(res, 403, { error: 'Hesabınız henüz admin tarafından onaylanmadı. Lütfen onay bekleyin.' });
     }
@@ -294,12 +477,10 @@ async function handleApi(req, res, pathname) {
     user.lastIp = getClientIp(req);
     user.userAgent = summarizeUserAgent(req.headers['user-agent']);
     user.isOnline = true;
-    writeUsers(users);
+    await db.updateUser(user);
 
     const token = crypto.randomBytes(32).toString('hex');
-    const sessions = readSessions();
-    sessions[token] = { userId: user.id, createdAt: now };
-    writeSessions(sessions);
+    await db.createSession(token, user.id, now);
 
     return sendJson(res, 200, {
       ok: true,
@@ -309,68 +490,53 @@ async function handleApi(req, res, pathname) {
   }
 
   if (method === 'POST' && pathname === '/api/logout') {
-    const auth = getAuthSession(req);
+    const auth = await getAuthSession(req);
     if (auth) {
       auth.user.isOnline = false;
-      writeUsers(auth.users);
-      delete auth.sessions[auth.token];
-      writeSessions(auth.sessions);
+      await db.updateUser(auth.user);
+      await db.deleteSession(auth.token);
     }
     return sendJson(res, 200, { ok: true });
   }
 
   if (method === 'GET' && pathname === '/api/me') {
-    const auth = getAuthSession(req);
-    if (!auth) {
-      return sendJson(res, 401, { error: 'Oturum bulunamadı.' });
-    }
+    const auth = await getAuthSession(req);
+    if (!auth) return sendJson(res, 401, { error: 'Oturum bulunamadı.' });
     const payload = { user: sanitizeUserSelf(auth.user) };
     if (auth.user.role === 'admin') {
-      payload.pendingCount = auth.users.filter(u => u.status === 'pending').length;
+      payload.pendingCount = await db.countPending();
     }
     return sendJson(res, 200, payload);
   }
 
   if (method === 'POST' && pathname === '/api/heartbeat') {
-    const auth = getAuthSession(req);
-    if (!auth) {
-      return sendJson(res, 401, { error: 'Oturum geçersiz.' });
-    }
+    const auth = await getAuthSession(req);
+    if (!auth) return sendJson(res, 401, { error: 'Oturum geçersiz.' });
     let body = {};
-    try {
-      body = await parseBody(req);
-    } catch {
-      body = {};
-    }
+    try { body = await parseBody(req); } catch { body = {}; }
     auth.user.lastSeen = Date.now();
     auth.user.isOnline = true;
-    if (body.page) {
-      auth.user.lastPage = String(body.page).slice(0, 60);
-    }
+    if (body.page) auth.user.lastPage = String(body.page).slice(0, 60);
     auth.user.lastIp = getClientIp(req);
     auth.user.userAgent = summarizeUserAgent(req.headers['user-agent']);
-    writeUsers(auth.users);
+    await db.updateUser(auth.user);
 
     const payload = { ok: true };
     if (auth.user.role === 'admin') {
-      payload.pendingCount = auth.users.filter(u => u.status === 'pending').length;
+      payload.pendingCount = await db.countPending();
     }
     return sendJson(res, 200, payload);
   }
 
-  // Admin-only routes
   if (pathname.startsWith('/api/admin/')) {
-    const auth = getAuthSession(req);
-    if (!auth) {
-      return sendJson(res, 401, { error: 'Giriş yapmalısınız.' });
-    }
-    if (auth.user.role !== 'admin') {
-      return sendJson(res, 403, { error: 'Bu işlem için admin yetkisi gereklidir.' });
-    }
+    const auth = await getAuthSession(req);
+    if (!auth) return sendJson(res, 401, { error: 'Giriş yapmalısınız.' });
+    if (auth.user.role !== 'admin') return sendJson(res, 403, { error: 'Bu işlem için admin yetkisi gereklidir.' });
 
     if (method === 'GET' && pathname === '/api/admin/users') {
       const now = Date.now();
-      const list = auth.users
+      const users = await db.listUsers();
+      const list = users
         .map(u => sanitizeUserForAdmin(u, now))
         .sort((a, b) => {
           if (a.status === 'pending' && b.status !== 'pending') return -1;
@@ -384,13 +550,9 @@ async function handleApi(req, res, pathname) {
     const actionMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)\/(approve|reject)$/);
     if (method === 'POST' && actionMatch) {
       const [, targetId, action] = actionMatch;
-      const target = auth.users.find(u => u.id === targetId);
-      if (!target) {
-        return sendJson(res, 404, { error: 'Kullanıcı bulunamadı.' });
-      }
-      if (target.role === 'admin') {
-        return sendJson(res, 400, { error: 'Admin hesabının durumu değiştirilemez.' });
-      }
+      const target = await db.findUserById(targetId);
+      if (!target) return sendJson(res, 404, { error: 'Kullanıcı bulunamadı.' });
+      if (target.role === 'admin') return sendJson(res, 400, { error: 'Admin hesabının durumu değiştirilemez.' });
 
       if (action === 'approve') {
         target.status = 'approved';
@@ -398,38 +560,22 @@ async function handleApi(req, res, pathname) {
       } else {
         target.status = 'rejected';
         target.isOnline = false;
-        for (const [tok, sess] of Object.entries(auth.sessions)) {
-          if (sess.userId === target.id) delete auth.sessions[tok];
-        }
-        writeSessions(auth.sessions);
+        await db.deleteSessionsByUser(target.id);
       }
 
-      writeUsers(auth.users);
+      await db.updateUser(target);
       return sendJson(res, 200, { ok: true, user: sanitizeUserForAdmin(target) });
     }
 
     const deleteMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
     if (method === 'DELETE' && deleteMatch) {
       const targetId = deleteMatch[1];
-      if (targetId === auth.user.id) {
-        return sendJson(res, 400, { error: 'Kendi hesabınızı silemezsiniz.' });
-      }
-      const idx = auth.users.findIndex(u => u.id === targetId);
-      if (idx === -1) {
-        return sendJson(res, 404, { error: 'Kullanıcı bulunamadı.' });
-      }
-      if (auth.users[idx].role === 'admin') {
-        return sendJson(res, 400, { error: 'Admin hesabı silinemez.' });
-      }
+      if (targetId === auth.user.id) return sendJson(res, 400, { error: 'Kendi hesabınızı silemezsiniz.' });
+      const target = await db.findUserById(targetId);
+      if (!target) return sendJson(res, 404, { error: 'Kullanıcı bulunamadı.' });
+      if (target.role === 'admin') return sendJson(res, 400, { error: 'Admin hesabı silinemez.' });
 
-      auth.users.splice(idx, 1);
-      writeUsers(auth.users);
-
-      for (const [tok, sess] of Object.entries(auth.sessions)) {
-        if (sess.userId === targetId) delete auth.sessions[tok];
-      }
-      writeSessions(auth.sessions);
-
+      await db.deleteUser(targetId);
       return sendJson(res, 200, { ok: true });
     }
   }
@@ -439,14 +585,8 @@ async function handleApi(req, res, pathname) {
 
 function serveStatic(req, res, pathname) {
   let reqPath = pathname === '/' ? '/index.html' : pathname;
-  try {
-    reqPath = decodeURIComponent(reqPath);
-  } catch {
-    res.writeHead(400);
-    return res.end('Bad Request');
-  }
+  try { reqPath = decodeURIComponent(reqPath); } catch { res.writeHead(400); return res.end('Bad Request'); }
 
-  // Block access to server code & data folder
   const normalized = path.normalize(reqPath).replace(/^(\.\.[/\\])+/, '');
   if (
     normalized === '\\server.js' ||
@@ -477,17 +617,26 @@ function serveStatic(req, res, pathname) {
   });
 }
 
-ensureDataFiles();
+db.init()
+  .then(() => {
+    const server = http.createServer((req, res) => {
+      const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+      if (url.pathname.startsWith('/api/')) {
+        handleApi(req, res, url.pathname).catch(err => {
+          console.error('API Error:', err);
+          sendJson(res, 500, { error: 'Sunucu hatası oluştu.' });
+        });
+        return;
+      }
+      serveStatic(req, res, url.pathname);
+    });
 
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  if (url.pathname.startsWith('/api/')) {
-    return handleApi(req, res, url.pathname);
-  }
-  return serveStatic(req, res, url.pathname);
-});
-
-server.listen(PORT, () => {
-  console.log(`Sunucu çalışıyor: http://localhost:${PORT}`);
-  console.log('Varsayılan Admin -> Kullanıcı adı: admin | Şifre: admin123');
-});
+    server.listen(PORT, () => {
+      console.log(`Sunucu çalışıyor: http://localhost:${PORT}`);
+      console.log(`Depolama modu: ${HAS_DB ? 'PostgreSQL (DATABASE_URL)' : 'Yerel JSON (data/)'}`);
+    });
+  })
+  .catch(err => {
+    console.error('Veritabanı başlatılamadı:', err);
+    process.exit(1);
+  });
