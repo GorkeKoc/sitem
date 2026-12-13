@@ -98,6 +98,51 @@
         <div class="game-container" id="game-container" aria-live="polite"></div>
       </div>
     </section>
+
+    <section class="section" id="leaderboard-section" style="padding-top:0" aria-labelledby="lb-title">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="eyebrow">Rekabet</span>
+          <h2 id="lb-title">Liderlik <span class="gradient-text">Tablosu</span></h2>
+          <p>Giriş yapan tüm oyuncuların en iyi skorları burada sıralanır. Kendi rekorunu kır ve zirveye çık!</p>
+        </div>
+
+        <div id="lb-auth-notice" class="lb-notice" hidden>
+          <span>🏆 Skorunuzun liderlik tablosuna kaydedilmesi için giriş yapmalısınız.</span>
+          <button type="button" class="btn-primary" id="lb-login-btn">Giriş Yap</button>
+        </div>
+
+        <div class="admin-toolbar" style="margin-bottom:1rem">
+          <div class="admin-filters" id="lb-tabs" role="tablist" aria-label="Oyun liderlik seçimi">
+            <button type="button" class="btn-ghost active" data-lb-game="reflex">⚡ Refleks</button>
+            <button type="button" class="btn-ghost" data-lb-game="memory">🧠 Hafıza</button>
+            <button type="button" class="btn-ghost" data-lb-game="g2048">🔢 2048</button>
+            <button type="button" class="btn-ghost" data-lb-game="typing">⌨️ WPM</button>
+            <button type="button" class="btn-ghost" data-lb-game="snake">🐍 Yılan</button>
+            <button type="button" class="btn-ghost" data-lb-game="tictactoe">❌ XOX</button>
+            <button type="button" class="btn-ghost" data-lb-game="minesweeper">💣 Mayın Tarlası</button>
+            <button type="button" class="btn-ghost" data-lb-game="aim">🎯 Hedef Vurma</button>
+          </div>
+          <button type="button" class="btn-secondary" id="lb-refresh-btn">↻ Yenile</button>
+        </div>
+
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Sıra</th>
+                <th>Oyuncu</th>
+                <th>En İyi Skor</th>
+                <th>Tarih</th>
+              </tr>
+            </thead>
+            <tbody id="lb-tbody">
+              <tr><td colspan="4" style="text-align:center;color:var(--text-secondary);padding:1.5rem">Yükleniyor...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
     <section class="section" aria-labelledby="howto-title">
       <div class="container">
         <div class="section-header reveal"><span class="eyebrow">Rehber</span><h2 id="howto-title">Nasıl <span class="gradient-text">oynanır?</span></h2><p>Her oyunun kurallarını ve rekor kırma ipuçlarını görmek için tıklayın. 5 oyunun hepsini denersen 🕹️ Oyun Ustası başarımı seni bekliyor!</p></div>

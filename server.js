@@ -9,6 +9,18 @@ const DATA_DIR = path.join(ROOT_DIR, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 const MESSAGES_FILE = path.join(DATA_DIR, 'messages.json');
+const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
+
+const GAME_RULES = {
+  reflex: { order: 'ASC', label: 'Refleks Testi', unit: 'ms' },
+  minesweeper: { order: 'ASC', label: 'Mayın Tarlası', unit: 'sn' },
+  memory: { order: 'DESC', label: 'Hafıza Matrisi', unit: 'puan' },
+  g2048: { order: 'DESC', label: '2048', unit: 'puan' },
+  typing: { order: 'DESC', label: 'WPM Testi', unit: 'WPM' },
+  snake: { order: 'DESC', label: 'Yılan Oyunu', unit: 'puan' },
+  tictactoe: { order: 'DESC', label: 'XOX', unit: 'galibiyet' },
+  aim: { order: 'DESC', label: 'Hedef Vurma', unit: 'puan' }
+};
 const ONLINE_TIMEOUT_MS = 25 * 1000;
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 
@@ -99,6 +111,9 @@ function ensureLocalFiles() {
   if (!fs.existsSync(MESSAGES_FILE)) {
     fs.writeFileSync(MESSAGES_FILE, JSON.stringify([], null, 2), 'utf8');
   }
+  if (!fs.existsSync(SCORES_FILE)) {
+    fs.writeFileSync(SCORES_FILE, JSON.stringify([], null, 2), 'utf8');
+  }
 }
 
 function readLocalUsers() {
@@ -129,6 +144,16 @@ function readLocalMessages() {
 function writeLocalMessages(msgs) {
   ensureLocalFiles();
   fs.writeFileSync(MESSAGES_FILE, JSON.stringify(msgs, null, 2), 'utf8');
+}
+
+function readLocalScores() {
+  ensureLocalFiles();
+  try { return JSON.parse(fs.readFileSync(SCORES_FILE, 'utf8')); } catch { return []; }
+}
+
+function writeLocalScores(scores) {
+  ensureLocalFiles();
+  fs.writeFileSync(SCORES_FILE, JSON.stringify(scores, null, 2), 'utf8');
 }
 
 const db = {
@@ -180,6 +205,16 @@ const db = {
         message TEXT NOT NULL,
         ip TEXT,
         created_at BIGINT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS gk_scores (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        game TEXT NOT NULL,
+        score DOUBLE PRECISION NOT NULL,
+        updated_at BIGINT NOT NULL,
+        UNIQUE (user_id, game)
       );
     `);
 
@@ -366,6 +401,80 @@ const db = {
       return;
     }
     await pool.query('DELETE FROM gk_messages WHERE id = $1', [id]);
+  },
+
+  async upsertScore({ user, game, score }) {
+    const rule = GAME_RULES[game];
+    const now = Date.now();
+    if (!HAS_DB) {
+      const scores = readLocalScores();
+      const existing = scores.find(s => s.userId === user.id && s.game === game);
+      if (!existing) {
+        scores.push({
+          id: crypto.randomUUID(),
+          userId: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          game,
+          score,
+          updatedAt: now
+        });
+        writeLocalScores(scores);
+        return { isNewRecord: true, bestScore: score };
+      }
+      const isBetter = rule.order === 'ASC' ? score < existing.score : score > existing.score;
+      if (isBetter) {
+        existing.score = score;
+        existing.username = user.username;
+        existing.fullName = user.fullName;
+        existing.updatedAt = now;
+        writeLocalScores(scores);
+        return { isNewRecord: true, bestScore: score };
+      }
+      return { isNewRecord: false, bestScore: existing.score };
+    }
+
+    const res = await pool.query('SELECT score FROM gk_scores WHERE user_id = $1 AND game = $2', [user.id, game]);
+    if (res.rows.length === 0) {
+      await pool.query(
+        'INSERT INTO gk_scores (id, user_id, username, full_name, game, score, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [crypto.randomUUID(), user.id, user.username, user.fullName, game, score, now]
+      );
+      return { isNewRecord: true, bestScore: score };
+    }
+    const prev = Number(res.rows[0].score);
+    const isBetter = rule.order === 'ASC' ? score < prev : score > prev;
+    if (isBetter) {
+      await pool.query(
+        'UPDATE gk_scores SET score = $3, username = $4, full_name = $5, updated_at = $6 WHERE user_id = $1 AND game = $2',
+        [user.id, game, score, user.username, user.fullName, now]
+      );
+      return { isNewRecord: true, bestScore: score };
+    }
+    return { isNewRecord: false, bestScore: prev };
+  },
+
+  async getLeaderboard(game) {
+    const rule = GAME_RULES[game];
+    if (!HAS_DB) {
+      return readLocalScores()
+        .filter(s => s.game === game)
+        .sort((a, b) => (rule.order === 'ASC' ? a.score - b.score : b.score - a.score))
+        .slice(0, 15);
+    }
+    const dir = rule.order === 'ASC' ? 'ASC' : 'DESC';
+    const res = await pool.query(
+      `SELECT user_id, username, full_name, game, score, updated_at FROM gk_scores WHERE game = $1 ORDER BY score ${dir}, updated_at ASC LIMIT 15`,
+      [game]
+    );
+    return res.rows.map(r => ({
+      userId: r.user_id,
+      username: r.username,
+      fullName: r.full_name,
+      game: r.game,
+      score: Number(r.score),
+      updatedAt: Number(r.updated_at)
+    }));
   }
 };
 
@@ -688,6 +797,40 @@ async function handleApi(req, res, pathname) {
       console.error('E-posta gönderim hatası:', err.message || err);
     });
     return sendJson(res, 201, { ok: true, message: 'Mesajınız başarıyla gönderildi!' });
+  }
+
+  if (method === 'POST' && pathname === '/api/scores') {
+    const auth = await getAuthSession(req);
+    if (!auth) return sendJson(res, 401, { error: 'Skor kaydetmek için giriş yapmalısınız.' });
+
+    let body;
+    try { body = await parseBody(req); } catch { return sendJson(res, 400, { error: 'Geçersiz istek verisi.' }); }
+
+    const game = String(body.game || '').trim();
+    const score = Number(body.score);
+    if (!GAME_RULES[game]) {
+      return sendJson(res, 400, { error: 'Geçersiz oyun adı.' });
+    }
+    if (!Number.isFinite(score) || score < 0) {
+      return sendJson(res, 400, { error: 'Geçersiz skor değeri.' });
+    }
+
+    const result = await db.upsertScore({ user: auth.user, game, score });
+    return sendJson(res, 200, { ok: true, ...result });
+  }
+
+  if (method === 'GET' && pathname.startsWith('/api/leaderboard')) {
+    const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const game = urlObj.searchParams.get('game') || 'reflex';
+    if (!GAME_RULES[game]) {
+      return sendJson(res, 400, { error: 'Geçersiz oyun seçimi.' });
+    }
+    const entries = await db.getLeaderboard(game);
+    return sendJson(res, 200, {
+      game,
+      rule: GAME_RULES[game],
+      entries
+    });
   }
 
   if (pathname.startsWith('/api/admin/')) {
