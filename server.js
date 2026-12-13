@@ -479,12 +479,35 @@ function getMailTransporter() {
 }
 
 async function sendContactEmail({ name, email, subject, message }) {
-  const transporter = getMailTransporter();
-  if (!transporter) {
-    console.warn('SMTP_PASS tanımlı değil; mesaj yalnızca veritabanına kaydedildi.');
+  const to = process.env.CONTACT_TO || process.env.SMTP_USER || 'gorkemkocer07@gmail.com';
+  const resendKey = process.env.RESEND_API_KEY;
+  if (resendKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: 'Site Iletisim <onboarding@resend.dev>',
+        to: [to],
+        reply_to: email,
+        subject: `[Site İletişim] ${subject}`,
+        text: `Gönderen: ${name} (${email})\nKonu: ${subject}\n\nMesaj:\n${message}`
+      })
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Resend HTTP ${res.status}: ${errText}`);
+    }
     return;
   }
-  const to = process.env.CONTACT_TO || process.env.SMTP_USER || 'gorkemkocer07@gmail.com';
+
+  const transporter = getMailTransporter();
+  if (!transporter) {
+    console.warn('RESEND_API_KEY veya SMTP_PASS tanımlı değil; mesaj yalnızca veritabanına kaydedildi.');
+    return;
+  }
   const from = process.env.SMTP_USER || 'gorkemkocer07@gmail.com';
   await transporter.sendMail({
     from: `"Site İletişim Formu" <${from}>`,
