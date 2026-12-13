@@ -44,7 +44,7 @@ function defaultAdminUser() {
   const now = Date.now();
   return {
     id: crypto.randomUUID(),
-    username: 'admin',
+    username: 'gorkemkocer',
     fullName: 'Site Yöneticisi',
     email: 'admin@gorkemkocer.local',
     passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'admin123'),
@@ -121,6 +121,12 @@ const db = {
   async init() {
     if (!HAS_DB) {
       ensureLocalFiles();
+      const localUsers = readLocalUsers();
+      const oldAdmin = localUsers.find(u => u.role === 'admin' && u.username === 'admin');
+      if (oldAdmin && !localUsers.some(u => u.username === 'gorkemkocer')) {
+        oldAdmin.username = 'gorkemkocer';
+        writeLocalUsers(localUsers);
+      }
       return;
     }
     const { Pool } = require('pg');
@@ -157,6 +163,10 @@ const db = {
     const countRes = await pool.query('SELECT COUNT(*)::int AS cnt FROM gk_users');
     if (countRes.rows[0].cnt === 0) {
       await this.createUser(defaultAdminUser());
+    } else {
+      await pool.query(
+        "UPDATE gk_users SET username = 'gorkemkocer' WHERE role = 'admin' AND username = 'admin' AND NOT EXISTS (SELECT 1 FROM gk_users WHERE username = 'gorkemkocer')"
+      );
     }
   },
 
