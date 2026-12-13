@@ -314,6 +314,110 @@
   function initGameHub() {
     const container = $('#game-container'); if (!container) return;
     let active = null;
+    let currentLbGame = 'reflex';
+
+    const KEY_TO_GAME = {
+      'gk-best-reflex': 'reflex',
+      'gk-best-memory': 'memory',
+      'gk-best-2048': 'g2048',
+      'gk-best-wpm': 'typing',
+      'gk-best-snake': 'snake',
+      'gk-best-tictactoe': 'tictactoe',
+      'gk-best-minesweeper': 'minesweeper',
+      'gk-best-aim': 'aim'
+    };
+
+    async function submitScore(game, score) {
+      if (!game || !window.GKAuth || !window.GKAuth.getToken()) return;
+      try {
+        const { ok, data } = await window.GKAuth.apiFetch('/api/scores', {
+          method: 'POST',
+          body: JSON.stringify({ game, score })
+        });
+        if (ok && data.isNewRecord && game === currentLbGame) {
+          loadLeaderboard(currentLbGame);
+        } else if (ok && game === currentLbGame) {
+          loadLeaderboard(currentLbGame);
+        }
+      } catch { /* ignore */ }
+    }
+
+    const gameStore = {
+      get: (k, d) => store.get(k, d),
+      set: (k, v) => {
+        store.set(k, v);
+        if (KEY_TO_GAME[k]) submitScore(KEY_TO_GAME[k], v);
+      }
+    };
+
+    function updateLbNotice() {
+      const notice = $('#lb-auth-notice');
+      if (!notice) return;
+      const loggedIn = Boolean(window.GKAuth && window.GKAuth.getToken());
+      notice.hidden = loggedIn;
+    }
+
+    async function loadLeaderboard(game) {
+      currentLbGame = game;
+      const tbody = $('#lb-tbody');
+      if (!tbody) return;
+      $$('#lb-tabs [data-lb-game]').forEach(b => b.classList.toggle('active', b.dataset.lbGame === game));
+
+      try {
+        const res = await fetch('/api/leaderboard?game=' + encodeURIComponent(game));
+        const data = await res.json();
+        tbody.innerHTML = '';
+        if (!res.ok || !data.entries || data.entries.length === 0) {
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 4;
+          td.style.textAlign = 'center';
+          td.style.color = 'var(--text-secondary)';
+          td.style.padding = '1.5rem';
+          td.textContent = 'Bu oyunda henüz kayıtlı skor yok. İlk rekoru sen kır!';
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+          return;
+        }
+
+        const me = window.GKAuth ? window.GKAuth.getUser() : null;
+        const unit = data.rule ? data.rule.unit : '';
+        data.entries.forEach((entry, idx) => {
+          const tr = document.createElement('tr');
+          if (me && entry.username === me.username) tr.className = 'lb-me';
+
+          const tdRank = document.createElement('td');
+          tdRank.textContent = idx === 0 ? '🥇 1' : idx === 1 ? '🥈 2' : idx === 2 ? '🥉 3' : `${idx + 1}.`;
+
+          const tdUser = document.createElement('td');
+          const strong = document.createElement('strong');
+          strong.textContent = entry.fullName || entry.username;
+          const sub = document.createElement('span');
+          sub.className = 'user-meta-sub';
+          sub.textContent = '@' + entry.username;
+          tdUser.appendChild(strong);
+          tdUser.appendChild(sub);
+
+          const tdScore = document.createElement('td');
+          tdScore.style.fontWeight = '700';
+          tdScore.style.color = 'var(--accent-blue)';
+          tdScore.textContent = `${entry.score} ${unit}`;
+
+          const tdDate = document.createElement('td');
+          tdDate.style.color = 'var(--text-secondary)';
+          tdDate.textContent = entry.updatedAt ? new Date(entry.updatedAt).toLocaleDateString('tr-TR') : '—';
+
+          tr.appendChild(tdRank);
+          tr.appendChild(tdUser);
+          tr.appendChild(tdScore);
+          tr.appendChild(tdDate);
+          tbody.appendChild(tr);
+        });
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-secondary);padding:1.5rem">Liderlik tablosu yüklenemedi.</td></tr>';
+      }
+    }
+
     const refreshBest = () => $$('[data-best]').forEach(el => { const v = store.get(el.dataset.best, null); el.textContent = v === null ? '—' : el.dataset.fmt ? el.dataset.fmt.replace('{v}', v) : v; });
     function close() {
       if (active && active.destroy) active.destroy();
@@ -328,13 +432,24 @@
           <button class="btn-ghost" data-act="restart">↻ Yeniden Başlat</button><button class="btn-ghost" data-act="close" aria-label="Oyunu kapat">✕ Kapat</button>
         </div></div><div class="game-body"></div></div>`;
       const body = $('.game-body', container);
-      active = g.create(body, { store, toast, onScore: refreshBest });
+      active = g.create(body, { store: gameStore, toast, onScore: refreshBest });
       $('[data-act=restart]', container).addEventListener('click', () => active.restart());
       $('[data-act=close]', container).addEventListener('click', close);
+      loadLeaderboard(id);
       container.scrollIntoView({ behavior: root.classList.contains('a11y-reduce-motion') ? 'auto' : 'smooth', block: 'start' });
     }
     $$('.game-card [data-play]').forEach(b => b.addEventListener('click', () => open(b.dataset.play)));
+    $$('#lb-tabs [data-lb-game]').forEach(b => b.addEventListener('click', () => loadLeaderboard(b.dataset.lbGame)));
+    $('#lb-login-btn')?.addEventListener('click', () => window.GKAuth && window.GKAuth.openModal('login'));
+    $('#lb-refresh-btn')?.addEventListener('click', () => loadLeaderboard(currentLbGame));
+    window.addEventListener('gk-auth-change', () => {
+      updateLbNotice();
+      loadLeaderboard(currentLbGame);
+    });
+
     refreshBest();
+    updateLbNotice();
+    loadLeaderboard(currentLbGame);
     const q = new URLSearchParams(location.search).get('oyun'); if (q) setTimeout(() => open(q), 200);
   }
 
