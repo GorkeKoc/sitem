@@ -464,6 +464,37 @@ function sanitizeUserSelf(u) {
   };
 }
 
+let mailTransporter = null;
+function getMailTransporter() {
+  if (mailTransporter) return mailTransporter;
+  const pass = process.env.SMTP_PASS;
+  if (!pass) return null;
+  const user = process.env.SMTP_USER || 'gorkemkocer07@gmail.com';
+  const nodemailer = require('nodemailer');
+  mailTransporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user, pass }
+  });
+  return mailTransporter;
+}
+
+async function sendContactEmail({ name, email, subject, message }) {
+  const transporter = getMailTransporter();
+  if (!transporter) {
+    console.warn('SMTP_PASS tanımlı değil; mesaj yalnızca veritabanına kaydedildi.');
+    return;
+  }
+  const to = process.env.CONTACT_TO || process.env.SMTP_USER || 'gorkemkocer07@gmail.com';
+  const from = process.env.SMTP_USER || 'gorkemkocer07@gmail.com';
+  await transporter.sendMail({
+    from: `"Site İletişim Formu" <${from}>`,
+    to,
+    replyTo: email,
+    subject: `[Site İletişim] ${subject}`,
+    text: `Gönderen: ${name} (${email})\nKonu: ${subject}\n\nMesaj:\n${message}`
+  });
+}
+
 async function handleApi(req, res, pathname) {
   const method = req.method.toUpperCase();
 
@@ -629,6 +660,9 @@ async function handleApi(req, res, pathname) {
       message,
       ip: getClientIp(req),
       createdAt: Date.now()
+    });
+    sendContactEmail({ name, email, subject, message }).catch(err => {
+      console.error('E-posta gönderim hatası:', err.message || err);
     });
     return sendJson(res, 201, { ok: true, message: 'Mesajınız başarıyla gönderildi!' });
   }
