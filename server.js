@@ -8,6 +8,7 @@ const ROOT_DIR = __dirname;
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
+const MESSAGES_FILE = path.join(DATA_DIR, 'messages.json');
 const ONLINE_TIMEOUT_MS = 25 * 1000;
 const HAS_DB = Boolean(process.env.DATABASE_URL);
 
@@ -95,6 +96,9 @@ function ensureLocalFiles() {
   if (!fs.existsSync(SESSIONS_FILE)) {
     fs.writeFileSync(SESSIONS_FILE, JSON.stringify({}, null, 2), 'utf8');
   }
+  if (!fs.existsSync(MESSAGES_FILE)) {
+    fs.writeFileSync(MESSAGES_FILE, JSON.stringify([], null, 2), 'utf8');
+  }
 }
 
 function readLocalUsers() {
@@ -115,6 +119,16 @@ function readLocalSessions() {
 function writeLocalSessions(sessions) {
   ensureLocalFiles();
   fs.writeFileSync(SESSIONS_FILE, JSON.stringify(sessions, null, 2), 'utf8');
+}
+
+function readLocalMessages() {
+  ensureLocalFiles();
+  try { return JSON.parse(fs.readFileSync(MESSAGES_FILE, 'utf8')); } catch { return []; }
+}
+
+function writeLocalMessages(msgs) {
+  ensureLocalFiles();
+  fs.writeFileSync(MESSAGES_FILE, JSON.stringify(msgs, null, 2), 'utf8');
 }
 
 const db = {
@@ -156,6 +170,15 @@ const db = {
       CREATE TABLE IF NOT EXISTS gk_sessions (
         token TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
+        created_at BIGINT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS gk_messages (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        message TEXT NOT NULL,
+        ip TEXT,
         created_at BIGINT NOT NULL
       );
     `);
@@ -305,6 +328,44 @@ const db = {
     }
     const res = await pool.query("SELECT COUNT(*)::int AS cnt FROM gk_users WHERE status = 'pending'");
     return res.rows[0].cnt;
+  },
+
+  async createMessage(m) {
+    if (!HAS_DB) {
+      const msgs = readLocalMessages();
+      msgs.unshift(m);
+      writeLocalMessages(msgs);
+      return m;
+    }
+    await pool.query(
+      'INSERT INTO gk_messages (id, name, email, subject, message, ip, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [m.id, m.name, m.email, m.subject, m.message, m.ip, m.createdAt]
+    );
+    return m;
+  },
+
+  async listMessages() {
+    if (!HAS_DB) {
+      return readLocalMessages().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+    const res = await pool.query('SELECT * FROM gk_messages ORDER BY created_at DESC');
+    return res.rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      subject: r.subject,
+      message: r.message,
+      ip: r.ip,
+      createdAt: Number(r.created_at)
+    }));
+  },
+
+  async deleteMessage(id) {
+    if (!HAS_DB) {
+      writeLocalMessages(readLocalMessages().filter(m => m.id !== id));
+      return;
+    }
+    await pool.query('DELETE FROM gk_messages WHERE id = $1', [id]);
   }
 };
 
@@ -538,6 +599,40 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, payload);
   }
 
+  if (method === 'POST' && pathname === '/api/contact') {
+    let body;
+    try { body = await parseBody(req); } catch { return sendJson(res, 400, { error: 'Geçersiz istek verisi.' }); }
+
+    const name = String(body.name || '').trim();
+    const email = String(body.email || '').trim();
+    const subject = String(body.subject || '').trim();
+    const message = String(body.message || '').trim();
+
+    if (name.length < 2 || name.length > 80) {
+      return sendJson(res, 400, { error: 'Lütfen adınızı ve soyadınızı girin.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return sendJson(res, 400, { error: 'Geçerli bir e-posta adresi girin.' });
+    }
+    if (subject.length < 3 || subject.length > 120) {
+      return sendJson(res, 400, { error: 'Lütfen en az 3 karakterlik bir konu belirtin.' });
+    }
+    if (message.length < 10 || message.length > 3000) {
+      return sendJson(res, 400, { error: 'Mesajınız en az 10 karakter olmalıdır.' });
+    }
+
+    await db.createMessage({
+      id: crypto.randomUUID(),
+      name,
+      email,
+      subject,
+      message,
+      ip: getClientIp(req),
+      createdAt: Date.now()
+    });
+    return sendJson(res, 201, { ok: true, message: 'Mesajınız başarıyla gönderildi!' });
+  }
+
   if (pathname.startsWith('/api/admin/')) {
     const auth = await getAuthSession(req);
     if (!auth) return sendJson(res, 401, { error: 'Giriş yapmalısınız.' });
@@ -586,6 +681,17 @@ async function handleApi(req, res, pathname) {
       if (target.role === 'admin') return sendJson(res, 400, { error: 'Admin hesabı silinemez.' });
 
       await db.deleteUser(targetId);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (method === 'GET' && pathname === '/api/admin/messages') {
+      const messages = await db.listMessages();
+      return sendJson(res, 200, { messages });
+    }
+
+    const msgDeleteMatch = pathname.match(/^\/api\/admin\/messages\/([^/]+)$/);
+    if (method === 'DELETE' && msgDeleteMatch) {
+      await db.deleteMessage(msgDeleteMatch[1]);
       return sendJson(res, 200, { ok: true });
     }
   }
