@@ -409,3 +409,14 @@ html.a11y-reduce-motion .bg-fx, html.a11y-reduce-motion .cursor-glow, html.a11y-
   margin-bottom: 1rem;
   color: var(--text-secondary);
 }
+
+.page-banner {
+  width: 100%;
+  max-width: 320px;
+  height: 120px;
+  object-fit: cover;
+  margin: 1.25rem auto 0;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow);
+}
