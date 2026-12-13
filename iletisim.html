@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>İletişim | Görkem Koçer</title>
+  <meta name="description" content="Görkem Koçer ile iletişime geçin.">
+  <meta name="author" content="Görkem Koçer">
+  <meta name="theme-color" content="#0B0F19">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B0F19'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='Arial' font-weight='800' font-size='28' fill='%2338BDF8'%3EGK%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/accessibility.css">
+  <link rel="stylesheet" href="css/extras.css">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body>
+  <a href="#main" class="skip-link">İçeriğe geç</a>
+  <header class="site-header">
+    <nav class="navbar" aria-label="Ana menü">
+      <div class="nav-logo"><a href="index.html" aria-label="Ana sayfa">GK<span class="dot">.</span></a></div>
+      <ul class="nav-links">
+        <li><a href="index.html">Ana Sayfa</a></li>
+        <li><a href="hakkimda.html">Hakkımda</a></li>
+        <li><a href="projeler.html">Projeler</a></li>
+        <li><a href="oyunlar.html">Oyunlar</a></li>
+        <li><a href="iletisim.html">İletişim</a></li>
+      </ul>
+      <button class="hamburger" aria-label="Menüyü aç">≡</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="page-header">
+      <div class="container">
+        <h1>İletişime <span class="gradient-text">Geç</span></h1>
+        <p>Sorularınız, iş birliği teklifleri veya sadece merhaba demek için bana yazabilirsiniz.</p>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:1.5rem">
+      <div class="container contact-layout">
+        <div class="card reveal">
+          <h2 style="font-size:1.4rem;margin-bottom:1.25rem">Mesaj Gönder</h2>
+          <div class="form-alert" id="form-alert" role="alert"></div>
+          <form id="contact-form" action="https://formsubmit.co/gorkemkocer07@gmail.com" method="POST" novalidate>
+            <input type="hidden" name="_subject" value="Yeni Mesaj - gorkemkocer.com">
+            <input type="hidden" name="_captcha" value="false">
+            <input type="hidden" name="_template" value="table">
+            <input type="hidden" name="_next" value="iletisim.html?success=true">
+            <input type="text" name="_honey" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="name">Ad Soyad <span class="req">*</span></label>
+                <input class="form-control" id="name" name="name" type="text" placeholder="Adınız Soyadınız" autocomplete="name" required aria-describedby="err-name">
+                <span class="field-error" id="err-name"></span>
+              </div>
+              <div class="form-group">
+                <label for="email">E-Posta <span class="req">*</span></label>
+                <input class="form-control" id="email" name="email" type="email" placeholder="ornek@mail.com" autocomplete="email" required aria-describedby="err-email">
+                <span class="field-error" id="err-email"></span>
+              </div>
+              <div class="form-group full">
+                <label for="subject">Konu <span class="req">*</span></label>
+                <input class="form-control" id="subject" name="subject" type="text" placeholder="Mesajınızın konusu" required aria-describedby="err-subject">
+                <span class="field-error" id="err-subject"></span>
+              </div>
+              <div class="form-group full">
+                <label for="message">Mesaj <span class="req">*</span></label>
+                <textarea class="form-control" id="message" name="message" placeholder="Mesajınızı buraya yazın..." required aria-describedby="err-message"></textarea>
+                <span class="field-error" id="err-message"></span>
+              </div>
+            </div>
+            <div class="form-submit">
+              <button type="submit" class="btn-primary"><span class="spinner" aria-hidden="true"></span><span class="btn-label">Gönder</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
+              <span class="form-note">Mesajınız doğrudan e-posta kutuma iletilir.</span>
+            </div>
+          </form>
+        </div>
+
+        <aside class="info-list" aria-label="İletişim bilgileri">
+          <div class="card info-card reveal reveal-delay-1">
+            <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></div>
+            <div class="info-text"><span>Telefon</span><a href="tel:+905074251016">05074251016</a></div>
+            <button class="copy-btn" data-copy="05074251016" aria-label="Telefon numarasını kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="tooltip">Kopyalandı!</span></button>
+          </div>
+          <div class="card info-card reveal reveal-delay-2">
+            <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></div>
+            <div class="info-text"><span>E-Posta</span><a href="mailto:gorkemkocer07@gmail.com">gorkemkocer07@gmail.com</a></div>
+            <button class="copy-btn" data-copy="gorkemkocer07@gmail.com" aria-label="E-posta adresini kopyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="tooltip">Kopyalandı!</span></button>
+          </div>
+          <div class="card info-card reveal reveal-delay-3">
+            <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+            <div class="info-text"><span>Konum</span><strong>Zonguldak, Türkiye</strong></div>
+          </div>
+          <div class="card reveal">
+            <h3>Yanıt süresi</h3>
+            <p>Mesajlarınıza genellikle 24-48 saat içinde dönüş yapmaya çalışıyorum.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+    <section class="section" aria-labelledby="faq-title">
+      <div class="container">
+        <div class="section-header reveal"><span class="eyebrow">SSS</span><h2 id="faq-title">Sıkça sorulan <span class="gradient-text">sorular</span></h2><p>Mesaj göndermeden önce aklınızdaki sorunun cevabı burada olabilir.</p></div>
+        <div class="acc-toolbar reveal"><button class="btn-ghost" data-acc="open">Tümünü Aç</button><button class="btn-ghost" data-acc="close">Tümünü Kapat</button></div>
+        <div class="accordion reveal" data-single>
+          <div class="acc-item open"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">⏱️</span><span class="acc-title">Ne kadar sürede dönüş yaparsın?</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Mesajlarınıza genellikle <strong>24-48 saat</strong> içinde dönüş yapmaya çalışıyorum.</p></div></div></div></div>
+          <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">💼</span><span class="acc-title">Hangi konularda benimle iletişime geçebilirsiniz?</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><ul><li>Staj ve iş fırsatları</li><li>Proje iş birlikleri</li><li>Ders / ödev konularında fikir alışverişi</li><li>Sadece tanışmak ve merhaba demek 👋</li></ul></div></div></div></div>
+          <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">🔒</span><span class="acc-title">Gönderdiğim bilgiler güvende mi?</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Form, FormSubmit servisi aracılığıyla mesajınızı doğrudan e-posta kutuma iletir. Bilgilerinizi yalnızca size dönüş yapmak için kullanırım.</p></div></div></div></div>
+          <div class="acc-item"><button class="acc-trigger"><span class="acc-ico" aria-hidden="true">📞</span><span class="acc-title">Telefonla ulaşabilir miyim?</span></button><div class="acc-panel"><div class="acc-inner"><div class="acc-body"><p>Evet, <a href="tel:+905074251016">0507 425 10 16</a> numarasından ulaşabilirsiniz. Ders saatlerinde açamazsam en kısa sürede geri dönerim.</p></div></div></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-profile">
+        <div class="footer-photo"><img src="img/profil.svg" alt="Görkem Koçer"><span aria-hidden="true">GK</span></div>
+        <div class="footer-info">
+          <strong>Görkem Koçer</strong>
+          <span>Bilişim Sistemleri ve Teknolojileri Öğrencisi</span>
+          <span>📍 Zonguldak, Türkiye</span>
+          <a href="mailto:gorkemkocer07@gmail.com">✉️ gorkemkocer07@gmail.com</a>
+          <a href="tel:+905074251016">📞 0507 425 10 16</a>
+          <small>© <span id="year">2026</span> Tüm hakları saklıdır.</small>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Alt menü">
+        <a href="hakkimda.html">Hakkımda</a><a href="projeler.html">Projeler</a><a href="oyunlar.html">Oyunlar</a><a href="iletisim.html">İletişim</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/extras.js"></script>
+</body>
+</html>
