@@ -266,9 +266,14 @@ html.a11y-reduce-motion .bg-fx, html.a11y-reduce-motion .cursor-glow, html.a11y-
 
 /* ---------- Menu & Card Thumbnails + New Games ---------- */
 .nav-links a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.42rem;
+}
+@media (min-width: 768px) {
+  .nav-links a {
+    display: inline-flex;
+  }
 }
 .nav-link-ico {
   width: 16px;
@@ -440,4 +445,66 @@ html.a11y-reduce-motion .bg-fx, html.a11y-reduce-motion .cursor-glow, html.a11y-
 }
 .admin-table tr.lb-me td {
   background: rgba(56, 189, 248, 0.1);
+}
+
+/* ---------- Mobile & Touch Stability Fixes ---------- */
+@media (hover: none), (pointer: coarse) {
+  .a11y-toggle:hover,
+  .ach-toggle:hover,
+  .chatbot-toggle:hover,
+  .to-top:hover,
+  .btn-primary:hover,
+  .btn-secondary:hover,
+  .quick-card:hover,
+  .quick-card:hover .icon-box,
+  .quick-card:hover .card-arrow svg,
+  .skill-card:hover,
+  .project-card:hover,
+  .game-card:hover,
+  .quiz-opt:hover:not(:disabled),
+  .tag-cloud .tag:hover {
+    transform: none !important;
+  }
+  .cursor-glow,
+  .click-ring {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-visual .orb,
+  .hero-visual .cube,
+  .hero-visual .ring,
+  .fact-card .fact-emoji,
+  .eyebrow::before,
+  body::before,
+  body::after {
+    animation: none !important;
+  }
+  .icon-box,
+  .icon-box svg,
+  .card-thumb,
+  .page-banner {
+    transform: none !important;
+    transition: none !important;
+  }
+  .ms-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    width: 100%;
+    max-width: 328px;
+  }
+  .ms-cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    font-size: 0.85rem;
+  }
+  .xox-board {
+    grid-template-columns: repeat(3, minmax(72px, 84px));
+  }
+  .xox-cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
 }
