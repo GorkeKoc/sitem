@@ -171,12 +171,83 @@
 
   async function loadUsers() {
     if (!window.GKAuth) return;
-    const { ok, data } = await window.GKAuth.apiFetch('/api/admin/users');
-    if (!ok) return;
-    allUsers = data.users || [];
-    renderStats();
-    renderTable();
+    const [usersRes, msgsRes] = await Promise.all([
+      window.GKAuth.apiFetch('/api/admin/users'),
+      window.GKAuth.apiFetch('/api/admin/messages')
+    ]);
+    if (usersRes.ok) {
+      allUsers = usersRes.data.users || [];
+      renderStats();
+      renderTable();
+    }
+    if (msgsRes.ok) {
+      renderMessages(msgsRes.data.messages || []);
+    }
     window.GKAuth.refreshMe();
+  }
+
+  function renderMessages(messages) {
+    const countEl = document.getElementById('stat-messages');
+    if (countEl) countEl.textContent = String(messages.length);
+    const tbody = document.getElementById('admin-messages-tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    if (messages.length === 0) {
+      const tr = document.createElement('tr');
+      const td = createEl('td', '', 'Henüz gelen iletişim mesajı yok.');
+      td.colSpan = 4;
+      td.style.textAlign = 'center';
+      td.style.color = 'var(--text-secondary)';
+      td.style.padding = '2rem';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    messages.forEach(m => {
+      const tr = document.createElement('tr');
+
+      const tdSender = document.createElement('td');
+      tdSender.appendChild(createEl('strong', '', m.name));
+      tdSender.appendChild(createEl('span', 'user-meta-sub', m.email));
+
+      const tdBody = document.createElement('td');
+      tdBody.appendChild(createEl('strong', '', m.subject));
+      const msgDiv = createEl('div', 'user-meta-sub', m.message);
+      msgDiv.style.whiteSpace = 'pre-wrap';
+      msgDiv.style.color = 'var(--text-primary)';
+      msgDiv.style.marginTop = '0.3rem';
+      tdBody.appendChild(msgDiv);
+
+      const tdMeta = document.createElement('td');
+      tdMeta.appendChild(createEl('div', '', formatDateTime(m.createdAt)));
+      tdMeta.appendChild(createEl('span', 'user-meta-sub', `IP: ${m.ip || '-'}`));
+
+      const tdAct = document.createElement('td');
+      const btnDel = createEl('button', 'btn-xs delete', 'Sil');
+      btnDel.type = 'button';
+      btnDel.addEventListener('click', () => deleteMessage(m.id));
+      tdAct.appendChild(btnDel);
+
+      tr.appendChild(tdSender);
+      tr.appendChild(tdBody);
+      tr.appendChild(tdMeta);
+      tr.appendChild(tdAct);
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function deleteMessage(id) {
+    if (!confirm('Bu mesajı silmek istiyor musunuz?')) return;
+    const { ok, data } = await window.GKAuth.apiFetch(`/api/admin/messages/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    if (!ok) {
+      alert(data.error || 'Mesaj silinemedi.');
+      return;
+    }
+    await loadUsers();
   }
 
   async function userAction(id, action) {

@@ -274,17 +274,25 @@
       if (!allOk) { showAlert('error', 'Lütfen işaretli alanları kontrol edin.'); return; }
       if (form.elements._honey && form.elements._honey.value) return;
       btn.disabled = true; btn.classList.add('loading'); $('.btn-label', btn).textContent = 'Gönderiliyor...';
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
       try {
         const data = Object.fromEntries(new FormData(form).entries());
-        const res = await fetch('https://formsubmit.co/ajax/gorkemkocer07@gmail.com', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data)
+        const res = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(data),
+          signal: controller.signal
         });
         const json = await res.json().catch(() => ({}));
-        if (res.ok && String(json.success) !== 'false') { showAlert('success', 'Mesajınız başarıyla gönderildi! En kısa sürede dönüş yapacağım.'); form.reset(); }
-        else throw new Error(json.message || 'Sunucu hatası');
+        if (res.ok && json.ok) { showAlert('success', 'Mesajınız başarıyla gönderildi! En kısa sürede dönüş yapacağım.'); form.reset(); }
+        else throw new Error(json.error || 'Sunucu hatası');
       } catch (err) {
-        showAlert('error', 'Mesaj gönderilemedi. Lütfen daha sonra tekrar deneyin veya doğrudan gorkemkocer07@gmail.com adresine yazın.');
-      } finally { btn.disabled = false; btn.classList.remove('loading'); $('.btn-label', btn).textContent = 'Gönder'; }
+        const msg = err.name === 'AbortError'
+          ? 'Sunucu yanıt vermedi (zaman aşımı). Lütfen tekrar deneyin.'
+          : (err.message || 'Mesaj gönderilemedi. Lütfen daha sonra tekrar deneyin.');
+        showAlert('error', msg);
+      } finally { clearTimeout(timeoutId); btn.disabled = false; btn.classList.remove('loading'); $('.btn-label', btn).textContent = 'Gönder'; }
     });
   }
 
